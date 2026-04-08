@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PBAKL2026 — Sales Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  /* ===== RESET & BASE ===== */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 14px; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: #080c11;
+    color: #e6e1d5;
+    min-height: 100vh;
+    padding: 0 0 40px 0;
+  }
+
+  /* ===== HEADER ===== */
+  .site-header {
+    background: #0d1117;
+    border-bottom: 1px solid rgba(255,255,255,0.07);
+    padding: 20px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .site-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 22px;
+    font-weight: 700;
+    color: #f0e6c8;
+    letter-spacing: -0.3px;
+  }
+  .site-sub {
+    font-size: 11px;
+    color: rgba(230,225,213,0.4);
+    margin-top: 2px;
+  }
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .badge-live {
+    background: rgba(92,184,122,0.12);
+    border: 1px solid rgba(92,184,122,0.25);
+    color: #5cb87a;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 4px 12px;
+    border-radius: 20px;
+  }
+  .badge-day {
+    background: rgba(212,168,84,0.12);
+    border: 1px solid rgba(212,168,84,0.25);
+    color: #d4a854;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 4px 12px;
+    border-radius: 20px;
+  }
+  #last-updated {
+    font-size: 11px;
+    color: rgba(230,225,213,0.3);
+  }
+
+  /* ===== LAYOUT ===== */
+  .container {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 24px 32px 0;
+  }
+  .section-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: rgba(230,225,213,0.3);
+    font-weight: 500;
+    margin-bottom: 10px;
+  }
+  .section-block {
+    margin-bottom: 22px;
+  }
+
+  /* ===== KPI CARDS ===== */
+  .kpi-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .kpi-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .kpi-card {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .kpi-label {
+    font-size: 10px;
+    color: rgba(230,225,213,0.38);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 5px;
+  }
+  .kpi-value {
+    font-size: 22px;
+    font-weight: 500;
+    color: #f0e6c8;
+    line-height: 1.1;
+  }
+  .kpi-sub {
+    font-size: 11px;
+    margin-top: 4px;
+    color: rgba(230,225,213,0.35);
+  }
+  .kpi-sub.up { color: #5cb87a; }
+  .kpi-sub.dn { color: #e05c5c; }
+
+  /* ===== PROGRESS BAR (sasaran) ===== */
+  .target-bar-wrap { margin-top: 8px; }
+  .target-bar-bg {
+    height: 4px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .target-bar-fill {
+    height: 100%;
+    background: #d4a854;
+    border-radius: 2px;
+    transition: width 0.8s ease;
+  }
+
+  /* ===== CHART CARDS ===== */
+  .chart-row-2 { display: grid; grid-template-columns: 1.5fr 1fr; gap: 14px; }
+  .chart-row-3 { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 14px; }
+  .chart-card {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .chart-title {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: rgba(230,225,213,0.38);
+    margin-bottom: 10px;
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: rgba(230,225,213,0.5);
+  }
+  .legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  /* ===== TOP 10 TABLE ===== */
+  .book-table { width: 100%; }
+  .book-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .book-row:last-child { border-bottom: none; }
+  .b-rank { font-size: 11px; color: rgba(230,225,213,0.25); width: 16px; flex-shrink: 0; text-align: center; }
+  .b-info { flex: 1; min-width: 0; }
+  .b-title { font-size: 12px; color: #e6e1d5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .b-pub { font-size: 10px; color: rgba(230,225,213,0.3); margin-top: 1px; }
+  .b-vals { text-align: right; flex-shrink: 0; }
+  .b-rm { font-size: 12px; font-weight: 500; color: #d4a854; }
+  .b-unit { font-size: 10px; color: rgba(230,225,213,0.35); }
+
+  /* ===== PAYMENT BREAKDOWN ===== */
+  .pay-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .pay-label { font-size: 12px; color: #e6e1d5; width: 48px; flex-shrink: 0; }
+  .pay-bar-bg { flex: 1; height: 6px; background: rgba(255,255,255,0.07); border-radius: 3px; overflow: hidden; }
+  .pay-bar-fill { height: 100%; border-radius: 3px; }
+  .pay-pct { font-size: 11px; color: rgba(230,225,213,0.4); width: 32px; text-align: right; flex-shrink: 0; }
+
+  /* ===== TOP 10 TOGGLE ===== */
+  .top10-toggle {
+    display: flex;
+    gap: 0;
+    margin-bottom: 12px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 6px;
+    overflow: hidden;
+    width: fit-content;
+  }
+  .t10-btn {
+    background: transparent;
+    border: none;
+    color: rgba(230,225,213,0.4);
+    font-size: 11px;
+    font-family: 'DM Sans', sans-serif;
+    padding: 5px 14px;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-weight: 400;
+  }
+  .t10-btn:hover { color: #e6e1d5; background: rgba(255,255,255,0.05); }
+  .t10-btn.active {
+    background: rgba(212,168,84,0.15);
+    color: #d4a854;
+    font-weight: 500;
+  }
+
+  /* ===== DISCOUNT TABLE ===== */
+  .disc-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .disc-row:last-child { border-bottom: none; }
+  .disc-day { font-size: 12px; color: rgba(230,225,213,0.5); }
+  .disc-val { font-size: 13px; font-weight: 500; color: #e05c5c; }
+  .disc-pct { font-size: 10px; color: rgba(230,225,213,0.3); min-width: 80px; text-align: right; }
+
+  /* ===== DAY SELECTOR ===== */
+  .day-selector {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .day-btn {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: rgba(230,225,213,0.5);
+    font-size: 11px;
+    font-family: 'DM Sans', sans-serif;
+    padding: 5px 12px;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .day-btn:hover { background: rgba(255,255,255,0.07); color: #e6e1d5; }
+  .day-btn.active {
+    background: rgba(212,168,84,0.15);
+    border-color: rgba(212,168,84,0.35);
+    color: #d4a854;
+  }
+
+  /* ===== LOADING / ERROR ===== */
+  .status-bar {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-size: 12px;
+    color: rgba(230,225,213,0.5);
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #d4a854;
+    flex-shrink: 0;
+  }
+  .status-dot.err { background: #e05c5c; }
+
+  /* ===== DIVIDER ===== */
+  .divider {
+    height: 1px;
+    background: rgba(255,255,255,0.06);
+    margin: 20px 0;
+  }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 900px) {
+    .container { padding: 16px; }
+    .kpi-grid-4 { grid-template-columns: repeat(2, 1fr); }
+    .kpi-grid-3 { grid-template-columns: repeat(3, 1fr); }
+    .chart-row-2 { grid-template-columns: 1fr; }
+    .chart-row-3 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 600px) {
+    .kpi-grid-3 { grid-template-columns: repeat(2, 1fr); }
+    .site-header { padding: 14px 16px; }
+    .site-title { font-size: 17px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== HEADER ===== -->
+<header class="site-header">
+  <div>
+    <div class="site-title">PBAKL2026 — Sales Dashboard</div>
+    <div class="site-sub">Pesta Buku Antarabangsa Kuala Lumpur 2026 · 10 Hari · Sasaran RM 1,000,000</div>
+  </div>
+  <div class="header-right">
+    <span id="day-badge" class="badge-day">Hari 1</span>
+    <span class="badge-live">LIVE</span>
+    <span id="last-updated">Memuatkan...</span>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- STATUS BAR -->
+  <div id="status-bar" class="status-bar">
+    <div class="status-dot" id="status-dot"></div>
+    <span id="status-msg">Menyambung ke Google Sheets...</span>
+  </div>
+
+  <!-- DAY SELECTOR -->
+  <div class="section-block">
+    <div class="section-label">Lihat mengikut hari</div>
+    <div class="day-selector" id="day-selector"></div>
+  </div>
+
+  <!-- SECTION 1: JUALAN RM -->
+  <div class="section-block">
+    <div class="section-label">Jualan harian — RM</div>
+    <div class="kpi-grid-4">
+      <div class="kpi-card">
+        <div class="kpi-label">Online hari ini</div>
+        <div class="kpi-value" id="kpi-online-rm">—</div>
+        <div class="kpi-sub" id="kpi-online-rm-chg">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Offline hari ini</div>
+        <div class="kpi-value" id="kpi-offline-rm">—</div>
+        <div class="kpi-sub" id="kpi-offline-rm-chg">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total hari ini</div>
+        <div class="kpi-value" id="kpi-total-rm">—</div>
+        <div class="kpi-sub" id="kpi-total-rm-chg">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total terkumpul</div>
+        <div class="kpi-value" id="kpi-cumul-rm">—</div>
+        <div class="kpi-sub">
+          <span id="kpi-target-pct">—</span> daripada sasaran
+          <div class="target-bar-wrap">
+            <div class="target-bar-bg">
+              <div class="target-bar-fill" id="target-bar" style="width:0%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 2: JUALAN UNIT -->
+  <div class="section-block">
+    <div class="section-label">Jualan harian — unit</div>
+    <div class="kpi-grid-3">
+      <div class="kpi-card">
+        <div class="kpi-label">Online (unit)</div>
+        <div class="kpi-value" id="kpi-online-unit">—</div>
+        <div class="kpi-sub" id="kpi-online-unit-chg">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Offline (unit)</div>
+        <div class="kpi-value" id="kpi-offline-unit">—</div>
+        <div class="kpi-sub" id="kpi-offline-unit-chg">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total (unit)</div>
+        <div class="kpi-value" id="kpi-total-unit">—</div>
+        <div class="kpi-sub" id="kpi-cumul-unit">—</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 3: CHARTS — RM & UNIT -->
+  <div class="section-block">
+    <div class="chart-row-2">
+      <div class="chart-card">
+        <div class="chart-title">Jualan RM harian — online vs offline</div>
+        <div class="legend">
+          <span class="legend-item"><span class="legend-dot" style="background:#d4a854;"></span>Online</span>
+          <span class="legend-item"><span class="legend-dot" style="background:#378ADD;"></span>Offline</span>
+          <span class="legend-item"><span class="legend-dot" style="background:rgba(255,255,255,0.2);"></span>Total</span>
+        </div>
+        <div style="position:relative;height:200px;">
+          <canvas id="chart-rm" role="img" aria-label="Jualan RM harian online vs offline"></canvas>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Unit terjual harian — online vs offline</div>
+        <div class="legend">
+          <span class="legend-item"><span class="legend-dot" style="background:#d4a854;"></span>Online</span>
+          <span class="legend-item"><span class="legend-dot" style="background:#378ADD;"></span>Offline</span>
+        </div>
+        <div style="position:relative;height:200px;">
+          <canvas id="chart-unit" role="img" aria-label="Unit terjual harian online vs offline"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 4: TOP 10 + PAYMENT + DISCOUNT -->
+  <div class="section-block">
+    <div class="chart-row-3">
+
+      <!-- TOP 10 -->
+      <div class="chart-card">
+        <div class="chart-title">Top 10 buku terjual</div>
+        <div class="top10-toggle">
+          <button class="t10-btn active" id="t10-hari" onclick="switchTop10('hari')">By hari</button>
+          <button class="t10-btn" id="t10-kumulatif" onclick="switchTop10('kumulatif')">Kumulatif</button>
+        </div>
+        <div style="font-size:10px;color:rgba(230,225,213,0.28);margin-bottom:8px;" id="top10-context-label">Hari <span id="top10-day-label">—</span></div>
+        <div id="top10-list"></div>
+      </div>
+
+      <!-- PAYMENT -->
+      <div class="chart-card">
+        <div class="chart-title">Pecahan jenis bayaran — hari ini</div>
+        <div id="pay-bars"></div>
+        <div style="position:relative;height:120px;margin-top:12px;">
+          <canvas id="chart-pay" role="img" aria-label="Pecahan jenis bayaran mengikut hari"></canvas>
+        </div>
+        <div class="legend" style="margin-top:10px;margin-bottom:0;">
+          <span class="legend-item"><span class="legend-dot" style="background:#d4a854;"></span>Cash</span>
+          <span class="legend-item"><span class="legend-dot" style="background:#378ADD;"></span>Card</span>
+          <span class="legend-item"><span class="legend-dot" style="background:#5cb87a;"></span>QR</span>
+        </div>
+      </div>
+
+      <!-- DISCOUNT -->
+      <div class="chart-card">
+        <div class="chart-title">Diskaun diberikan setiap hari</div>
+        <div id="disc-list"></div>
+        <div style="border-top:1px solid rgba(255,255,255,0.07);margin-top:10px;padding-top:10px;display:flex;justify-content:space-between;align-items:center;">
+          <div style="font-size:11px;color:rgba(230,225,213,0.35);">Jumlah diskaun terkumpul</div>
+          <div style="font-size:14px;font-weight:500;color:#e05c5c;" id="disc-total">—</div>
+        </div>
+        <div style="position:relative;height:100px;margin-top:12px;">
+          <canvas id="chart-disc" role="img" aria-label="Diskaun harian"></canvas>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="divider"></div>
+  <div style="font-size:11px;color:rgba(230,225,213,0.2);text-align:center;padding-bottom:10px;">
+    PBAKL2026 Dashboard · Data dari Google Sheets · Auto-refresh setiap 5 minit
+  </div>
+
+</div><!-- end container -->
+
+<script>
+/* ============================================================
+   KONFIGURASI — EDIT BAHAGIAN INI SAHAJA
+   ============================================================ */
+const CONFIG = {
+  // Letak URL Google Sheets CSV kau di sini
+  // Cara dapat URL: File > Share > Publish to web > pilih sheet > CSV > Publish > copy link
+  SHEET_JUALAN:  'LETAK_URL_SHEET_JUALAN_DI_SINI',
+  SHEET_BUKU:    'LETAK_URL_SHEET_BUKU_DI_SINI',
+  SHEET_BAYARAN: 'LETAK_URL_SHEET_BAYARAN_DI_SINI',
+
+  NAMA_EVENT:    'PBAKL2026',
+  JUMLAH_HARI:   10,
+  SASARAN_RM:    1000000,
+  REFRESH_MS:    300000,  // 5 minit
+};
+
+/* ============================================================
+   STRUKTUR DATA YANG DIJANGKA DARI GOOGLE SHEETS
+
+   Sheet "jualan_harian" — column:
+     hari | tarikh | online_rm | offline_rm | total_rm | online_unit | offline_unit | total_unit | diskaun_rm
+
+   Sheet "buku_terlaris" — column:
+     hari | tajuk | penerbit | unit | jualan_rm
+
+   Sheet "bayaran_harian" — column:
+     hari | cash_pct | card_pct | qr_pct
+   ============================================================ */
+
+/* ===== CHART INSTANCES ===== */
+let chartRM = null, chartUnit = null, chartPay = null, chartDisc = null;
+let allData = { jualan: [], buku: [], bayaran: [] };
+let selectedDay = null;
+let top10Mode = 'hari';
+
+/* ===== COLOUR CONSTANTS ===== */
+const C_GOLD   = '#d4a854';
+const C_BLUE   = '#378ADD';
+const C_GREEN  = '#5cb87a';
+const C_RED    = '#e05c5c';
+const C_GRID   = 'rgba(255,255,255,0.07)';
+const C_TICK   = 'rgba(230,225,213,0.35)';
+const C_WHITE20 = 'rgba(255,255,255,0.18)';
+
+/* ===== HELPERS ===== */
+function fmtRM(v) {
+  if (v === null || v === undefined || isNaN(v)) return '—';
+  return 'RM ' + Math.round(v).toLocaleString('ms-MY');
+}
+function fmtUnit(v) {
+  if (v === null || v === undefined || isNaN(v)) return '—';
+  return Math.round(v).toLocaleString('ms-MY') + ' unit';
+}
+function fmtPct(v) {
+  if (v === null || v === undefined || isNaN(v)) return '—';
+  return Math.round(v * 10) / 10 + '%';
+}
+function chgLabel(curr, prev, isRM) {
+  if (!prev || prev === 0) return '';
+  const pct = ((curr - prev) / prev) * 100;
+  const sign = pct >= 0 ? '+' : '';
+  return sign + Math.round(pct) + '% dari semalam';
+}
+function chgClass(curr, prev) {
+  if (!prev || prev === 0) return '';
+  return curr >= prev ? 'up' : 'dn';
+}
+
+/* ===== CSV PARSER ===== */
+function parseCSV(text) {
+  const lines = text.trim().split('\n');
+  if (lines.length < 2) return [];
+  const headers = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, ''));
+  return lines.slice(1).map(line => {
+    const vals = line.split(',').map(v => v.trim().replace(/^"|"$/g, ''));
+    const obj = {};
+    headers.forEach((h, i) => {
+      const n = parseFloat(vals[i]);
+      obj[h] = isNaN(n) ? vals[i] : n;
+    });
+    return obj;
+  });
+}
+
+/* ===== FETCH DATA ===== */
+async function fetchSheet(url) {
+  const res = await fetch(url + '&t=' + Date.now());
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return parseCSV(await res.text());
+}
+
+async function loadData() {
+  setStatus('loading', 'Memuatkan data dari Google Sheets...');
+  try {
+    const [jualan, buku, bayaran] = await Promise.all([
+      fetchSheet(CONFIG.SHEET_JUALAN),
+      fetchSheet(CONFIG.SHEET_BUKU),
+      fetchSheet(CONFIG.SHEET_BAYARAN),
+    ]);
+    allData = { jualan, buku, bayaran };
+    setStatus('ok', 'Data berjaya dimuatkan · ' + new Date().toLocaleTimeString('ms-MY'));
+    document.getElementById('last-updated').textContent = 'Dikemas kini: ' + new Date().toLocaleTimeString('ms-MY');
+    renderAll();
+  } catch (e) {
+    setStatus('err', 'Gagal sambung ke Google Sheets. Semak URL konfigurasi. (' + e.message + ')');
+    renderDemo();
+  }
+}
+
+/* ===== STATUS BAR ===== */
+function setStatus(type, msg) {
+  document.getElementById('status-msg').textContent = msg;
+  const dot = document.getElementById('status-dot');
+  dot.className = 'status-dot' + (type === 'err' ? ' err' : '');
+}
+
+/* ===== DAY SELECTOR ===== */
+function buildDaySelector(maxDay) {
+  const wrap = document.getElementById('day-selector');
+  wrap.innerHTML = '';
+  const allBtn = document.createElement('button');
+  allBtn.className = 'day-btn' + (selectedDay === null ? ' active' : '');
+  allBtn.textContent = 'Semua hari';
+  allBtn.onclick = () => { selectedDay = null; renderAll(); };
+  wrap.appendChild(allBtn);
+  for (let d = 1; d <= maxDay; d++) {
+    const btn = document.createElement('button');
+    btn.className = 'day-btn' + (selectedDay === d ? ' active' : '');
+    btn.textContent = 'Hari ' + d;
+    btn.dataset.day = d;
+    btn.onclick = () => { selectedDay = d; renderAll(); };
+    wrap.appendChild(btn);
+  }
+  document.querySelectorAll('.day-btn').forEach(b => {
+    b.className = 'day-btn' + (
+      (b.dataset.day ? parseInt(b.dataset.day) === selectedDay : selectedDay === null) ? ' active' : ''
+    );
+  });
+}
+
+/* ===== RENDER ALL ===== */
+function renderAll() {
+  const jualan = allData.jualan;
+  const buku = allData.buku;
+  const bayaran = allData.bayaran;
+
+  if (!jualan.length) return;
+
+  const maxDay = Math.max(...jualan.map(r => r.hari));
+  buildDaySelector(maxDay);
+
+  const latestDay = selectedDay || maxDay;
+  document.getElementById('day-badge').textContent = 'Hari ' + latestDay;
+
+  const top10DayEl = document.getElementById('top10-day-label');
+  if (top10DayEl) top10DayEl.textContent = latestDay;
+
+  const todayData = jualan.find(r => r.hari === latestDay) || {};
+  const prevData  = jualan.find(r => r.hari === latestDay - 1) || {};
+
+  /* KPI — RM */
+  setText('kpi-online-rm',  fmtRM(todayData.online_rm));
+  setText('kpi-offline-rm', fmtRM(todayData.offline_rm));
+  setText('kpi-total-rm',   fmtRM(todayData.total_rm));
+
+  setChg('kpi-online-rm-chg',  todayData.online_rm,  prevData.online_rm);
+  setChg('kpi-offline-rm-chg', todayData.offline_rm, prevData.offline_rm);
+  setChg('kpi-total-rm-chg',   todayData.total_rm,   prevData.total_rm);
+
+  const cumulRM = jualan.filter(r => r.hari <= latestDay).reduce((s, r) => s + (r.total_rm || 0), 0);
+  const targetPct = (cumulRM / CONFIG.SASARAN_RM) * 100;
+  setText('kpi-cumul-rm', fmtRM(cumulRM));
+  setText('kpi-target-pct', fmtPct(targetPct));
+  document.getElementById('target-bar').style.width = Math.min(100, targetPct) + '%';
+
+  /* KPI — Unit */
+  setText('kpi-online-unit',  todayData.online_unit ? Math.round(todayData.online_unit).toLocaleString() : '—');
+  setText('kpi-offline-unit', todayData.offline_unit ? Math.round(todayData.offline_unit).toLocaleString() : '—');
+  setText('kpi-total-unit',   todayData.total_unit ? Math.round(todayData.total_unit).toLocaleString() : '—');
+
+  setChg('kpi-online-unit-chg',  todayData.online_unit,  prevData.online_unit);
+  setChg('kpi-offline-unit-chg', todayData.offline_unit, prevData.offline_unit);
+
+  const cumulUnit = jualan.filter(r => r.hari <= latestDay).reduce((s, r) => s + (r.total_unit || 0), 0);
+  setText('kpi-cumul-unit', 'Terkumpul: ' + Math.round(cumulUnit).toLocaleString() + ' unit');
+
+  /* CHART — RM */
+  const displayRows = selectedDay ? jualan.filter(r => r.hari <= selectedDay) : jualan;
+  const labels = displayRows.map(r => 'H' + r.hari);
+  renderChartRM(labels, displayRows.map(r => r.online_rm), displayRows.map(r => r.offline_rm), displayRows.map(r => r.total_rm));
+  renderChartUnit(labels, displayRows.map(r => r.online_unit), displayRows.map(r => r.offline_unit));
+
+  /* TOP 10 */
+  if (top10Mode === 'hari') {
+    const todayBooks = buku.filter(r => r.hari === latestDay).sort((a,b) => b.jualan_rm - a.jualan_rm).slice(0,10);
+    renderTop10(todayBooks);
+    const ctxEl = document.getElementById('top10-context-label');
+    if (ctxEl) ctxEl.innerHTML = 'Hari ' + latestDay;
+  } else {
+    const cumulBooks = getCumulativeTop10(buku, latestDay);
+    renderTop10(cumulBooks);
+    const ctxEl = document.getElementById('top10-context-label');
+    if (ctxEl) ctxEl.innerHTML = 'Hari 1 — Hari ' + latestDay + ' (terkumpul)';
+  }
+
+  /* PAYMENT */
+  const todayPay = bayaran.find(r => r.hari === latestDay) || {};
+  renderPayBars(todayPay);
+  const payRows = selectedDay ? bayaran.filter(r => r.hari <= selectedDay) : bayaran;
+  renderChartPay(payRows);
+
+  /* DISCOUNT */
+  const discRows = selectedDay ? jualan.filter(r => r.hari <= selectedDay) : jualan;
+  renderDiscount(discRows);
+}
+
+/* ===== HELPERS DOM ===== */
+function setText(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val;
+}
+function setChg(id, curr, prev) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (!prev) { el.textContent = ''; return; }
+  const pct = ((curr - prev) / prev) * 100;
+  const sign = pct >= 0 ? '+' : '';
+  el.textContent = sign + Math.round(pct) + '% dari semalam';
+  el.className = 'kpi-sub ' + (pct >= 0 ? 'up' : 'dn');
+}
+
+/* ===== TOP 10 MODE SWITCH ===== */
+function switchTop10(mode) {
+  top10Mode = mode;
+  document.getElementById('t10-hari').className = 't10-btn' + (mode === 'hari' ? ' active' : '');
+  document.getElementById('t10-kumulatif').className = 't10-btn' + (mode === 'kumulatif' ? ' active' : '');
+  renderAll();
+}
+
+/* ===== CUMULATIVE TOP 10 ===== */
+function getCumulativeTop10(buku, upToDay) {
+  const map = {};
+  buku.filter(r => r.hari <= upToDay).forEach(r => {
+    const key = r.tajuk + '||' + r.penerbit;
+    if (!map[key]) map[key] = { tajuk: r.tajuk, penerbit: r.penerbit, unit: 0, jualan_rm: 0 };
+    map[key].unit      += r.unit      || 0;
+    map[key].jualan_rm += r.jualan_rm || 0;
+  });
+  return Object.values(map).sort((a,b) => b.jualan_rm - a.jualan_rm).slice(0,10);
+}
+
+/* ===== RENDER TOP 10 ===== */
+function renderTop10(books) {
+  const wrap = document.getElementById('top10-list');
+  if (!books.length) { wrap.innerHTML = '<div style="font-size:12px;color:rgba(230,225,213,0.3);padding:12px 0;">Tiada data untuk hari ini</div>'; return; }
+  wrap.innerHTML = books.map((b, i) => `
+    <div class="book-row">
+      <div class="b-rank">${i+1}</div>
+      <div class="b-info">
+        <div class="b-title">${b.tajuk || '—'}</div>
+        <div class="b-pub">${b.penerbit || '—'}</div>
+      </div>
+      <div class="b-vals">
+        <div class="b-rm">${fmtRM(b.jualan_rm)}</div>
+        <div class="b-unit">${b.unit ? Math.round(b.unit) + ' unit' : '—'}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+/* ===== RENDER PAYMENT BARS ===== */
+function renderPayBars(pay) {
+  const cash = pay.cash_pct || 0;
+  const card = pay.card_pct || 0;
+  const qr   = pay.qr_pct   || 0;
+  document.getElementById('pay-bars').innerHTML = `
+    <div class="pay-row">
+      <div class="pay-label">Cash</div>
+      <div class="pay-bar-bg"><div class="pay-bar-fill" style="width:${cash}%;background:${C_GOLD};"></div></div>
+      <div class="pay-pct">${Math.round(cash)}%</div>
+    </div>
+    <div class="pay-row">
+      <div class="pay-label">Card</div>
+      <div class="pay-bar-bg"><div class="pay-bar-fill" style="width:${card}%;background:${C_BLUE};"></div></div>
+      <div class="pay-pct">${Math.round(card)}%</div>
+    </div>
+    <div class="pay-row">
+      <div class="pay-label">QR</div>
+      <div class="pay-bar-bg"><div class="pay-bar-fill" style="width:${qr}%;background:${C_GREEN};"></div></div>
+      <div class="pay-pct">${Math.round(qr)}%</div>
+    </div>
+  `;
+}
+
+/* ===== RENDER DISCOUNT LIST ===== */
+function renderDiscount(rows) {
+  const wrap = document.getElementById('disc-list');
+  let total = 0;
+  wrap.innerHTML = rows.map(r => {
+    total += r.diskaun_rm || 0;
+    const pct = r.total_rm ? ((r.diskaun_rm / r.total_rm) * 100).toFixed(1) + '% drp jualan' : '';
+    return `
+      <div class="disc-row">
+        <div class="disc-day">Hari ${r.hari}</div>
+        <div class="disc-val">${fmtRM(r.diskaun_rm)}</div>
+        <div class="disc-pct">${pct}</div>
+      </div>
+    `;
+  }).join('');
+  setText('disc-total', fmtRM(total));
+}
+
+/* ===== CHART BUILDERS ===== */
+const baseScales = {
+  x: { ticks: { color: C_TICK, font: { size: 10 } }, grid: { color: C_GRID } },
+  y: { ticks: { color: C_TICK, font: { size: 10 } }, grid: { color: C_GRID } }
+};
+
+function renderChartRM(labels, online, offline, total) {
+  if (chartRM) chartRM.destroy();
+  chartRM = new Chart(document.getElementById('chart-rm'), {
+    type: 'bar',
+    data: { labels, datasets: [
+      { label: 'Online', data: online, backgroundColor: 'rgba(212,168,84,0.75)', borderRadius: 3 },
+      { label: 'Offline', data: offline, backgroundColor: 'rgba(55,138,221,0.75)', borderRadius: 3 },
+      { label: 'Total', data: total, type: 'line', borderColor: C_WHITE20, backgroundColor: 'transparent', borderWidth: 1.5, pointRadius: 3, pointBackgroundColor: C_WHITE20, tension: 0.3 }
+    ]},
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+      scales: { x: baseScales.x, y: { ...baseScales.y, ticks: { ...baseScales.y.ticks, callback: v => 'RM' + (v/1000).toFixed(0) + 'k' } } } }
+  });
+}
+
+function renderChartUnit(labels, online, offline) {
+  if (chartUnit) chartUnit.destroy();
+  chartUnit = new Chart(document.getElementById('chart-unit'), {
+    type: 'bar',
+    data: { labels, datasets: [
+      { label: 'Online', data: online, backgroundColor: 'rgba(212,168,84,0.75)', borderRadius: 3 },
+      { label: 'Offline', data: offline, backgroundColor: 'rgba(55,138,221,0.75)', borderRadius: 3 }
+    ]},
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: baseScales }
+  });
+}
+
+function renderChartPay(rows) {
+  if (chartPay) chartPay.destroy();
+  chartPay = new Chart(document.getElementById('chart-pay'), {
+    type: 'bar',
+    data: {
+      labels: rows.map(r => 'H' + r.hari),
+      datasets: [
+        { label: 'Cash', data: rows.map(r => r.cash_pct || 0), backgroundColor: 'rgba(212,168,84,0.8)', borderRadius: 2 },
+        { label: 'Card', data: rows.map(r => r.card_pct || 0), backgroundColor: 'rgba(55,138,221,0.8)', borderRadius: 2 },
+        { label: 'QR',   data: rows.map(r => r.qr_pct   || 0), backgroundColor: 'rgba(92,184,122,0.8)', borderRadius: 2 }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+      scales: {
+        x: { stacked: true, ticks: { color: C_TICK, font: { size: 10 } }, grid: { color: C_GRID } },
+        y: { stacked: true, max: 100, ticks: { color: C_TICK, font: { size: 10 }, callback: v => v + '%' }, grid: { color: C_GRID } }
+      }
+    }
+  });
+}
+
+function renderChartDisc(rows) {
+  if (chartDisc) chartDisc.destroy();
+  chartDisc = new Chart(document.getElementById('chart-disc'), {
+    type: 'bar',
+    data: { labels: rows.map(r => 'H' + r.hari), datasets: [
+      { label: 'Diskaun', data: rows.map(r => r.diskaun_rm || 0), backgroundColor: 'rgba(224,92,92,0.7)', borderRadius: 3 }
+    ]},
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+      scales: { x: baseScales.x, y: { ...baseScales.y, ticks: { ...baseScales.y.ticks, callback: v => 'RM' + (v/1000).toFixed(0) + 'k' } } } }
+  });
+}
+
+/* ===== DEMO DATA (kalau Sheets belum setup) ===== */
+function renderDemo() {
+  setStatus('ok', 'Menunjukkan data contoh — sambung Google Sheets untuk data sebenar');
+  allData = {
+    jualan: [
+      { hari:1, tarikh:'2026-04-01', online_rm:62000, offline_rm:88000, total_rm:150000, online_unit:1240, offline_unit:1760, total_unit:3000, diskaun_rm:12000 },
+      { hari:2, tarikh:'2026-04-02', online_rm:71000, offline_rm:94000, total_rm:165000, online_unit:1420, offline_unit:1880, total_unit:3300, diskaun_rm:13200 },
+      { hari:3, tarikh:'2026-04-03', online_rm:68000, offline_rm:97000, total_rm:165000, online_unit:1360, offline_unit:1940, total_unit:3300, diskaun_rm:11000 },
+    ],
+    buku: [
+      { hari:1, tajuk:'Hikayat Merong Mahawangsa', penerbit:'DBP', unit:80, jualan_rm:2400 },
+      { hari:1, tajuk:'Dunia Sophie', penerbit:'PTS Media', unit:75, jualan_rm:1875 },
+      { hari:1, tajuk:'Lelaki Harapan Dunia', penerbit:'Iman Publication', unit:60, jualan_rm:1500 },
+      { hari:1, tajuk:'Seni Berfikir', penerbit:'Karangkraf', unit:55, jualan_rm:1210 },
+      { hari:1, tajuk:'Fiqh Semasa', penerbit:'Telaga Biru', unit:50, jualan_rm:1100 },
+      { hari:1, tajuk:'Rahsia Solat Khusyuk', penerbit:'Al-Hidayah', unit:45, jualan_rm:990 },
+      { hari:1, tajuk:'Psikologi Ibu Bapa', penerbit:'PTS Media', unit:40, jualan_rm:880 },
+      { hari:1, tajuk:'Sejarah Nusantara', penerbit:'DBP', unit:35, jualan_rm:770 },
+      { hari:1, tajuk:'Ekonomi Islam', penerbit:'IIUM Press', unit:30, jualan_rm:660 },
+      { hari:1, tajuk:'Cerpen Pilihan 2026', penerbit:'Utusan', unit:25, jualan_rm:550 },
+      { hari:2, tajuk:'Hikayat Merong Mahawangsa', penerbit:'DBP', unit:85, jualan_rm:2550 },
+      { hari:2, tajuk:'Dunia Sophie', penerbit:'PTS Media', unit:70, jualan_rm:1750 },
+      { hari:2, tajuk:'Seni Berfikir', penerbit:'Karangkraf', unit:72, jualan_rm:1584 },
+      { hari:2, tajuk:'Lelaki Harapan Dunia', penerbit:'Iman Publication', unit:65, jualan_rm:1625 },
+      { hari:2, tajuk:'Fiqh Semasa', penerbit:'Telaga Biru', unit:55, jualan_rm:1210 },
+      { hari:2, tajuk:'Rahsia Solat Khusyuk', penerbit:'Al-Hidayah', unit:48, jualan_rm:1056 },
+      { hari:2, tajuk:'Psikologi Ibu Bapa', penerbit:'PTS Media', unit:42, jualan_rm:924 },
+      { hari:2, tajuk:'Sejarah Nusantara', penerbit:'DBP', unit:33, jualan_rm:726 },
+      { hari:2, tajuk:'Ekonomi Islam', penerbit:'IIUM Press', unit:28, jualan_rm:616 },
+      { hari:2, tajuk:'Cerpen Pilihan 2026', penerbit:'Utusan', unit:22, jualan_rm:484 },
+      { hari:3, tajuk:'Hikayat Merong Mahawangsa', penerbit:'DBP', unit:91, jualan_rm:2730 },
+      { hari:3, tajuk:'Dunia Sophie', penerbit:'PTS Media', unit:87, jualan_rm:2175 },
+      { hari:3, tajuk:'Lelaki Harapan Dunia', penerbit:'Iman Publication', unit:72, jualan_rm:1810 },
+      { hari:3, tajuk:'Seni Berfikir', penerbit:'Karangkraf', unit:68, jualan_rm:1530 },
+      { hari:3, tajuk:'Fiqh Semasa', penerbit:'Telaga Biru', unit:60, jualan_rm:1320 },
+      { hari:3, tajuk:'Rahsia Solat Khusyuk', penerbit:'Al-Hidayah', unit:54, jualan_rm:1150 },
+      { hari:3, tajuk:'Psikologi Ibu Bapa', penerbit:'PTS Media', unit:44, jualan_rm:990 },
+      { hari:3, tajuk:'Sejarah Nusantara', penerbit:'DBP', unit:38, jualan_rm:870 },
+      { hari:3, tajuk:'Ekonomi Islam', penerbit:'IIUM Press', unit:34, jualan_rm:750 },
+      { hari:3, tajuk:'Cerpen Pilihan 2026', penerbit:'Utusan', unit:29, jualan_rm:620 },
+    ],
+    bayaran: [
+      { hari:1, cash_pct:42, card_pct:32, qr_pct:26 },
+      { hari:2, cash_pct:38, card_pct:35, qr_pct:27 },
+      { hari:3, cash_pct:35, card_pct:36, qr_pct:29 },
+    ]
+  };
+  renderAll();
+}
+
+/* ===== INIT ===== */
+window.addEventListener('DOMContentLoaded', () => {
+  if (CONFIG.SHEET_JUALAN.startsWith('LETAK')) {
+    renderDemo();
+  } else {
+    loadData();
+    setInterval(loadData, CONFIG.REFRESH_MS);
+  }
+});
+</script>
+</body>
+</html>
